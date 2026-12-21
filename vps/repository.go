@@ -136,6 +136,20 @@ func (r *Repository) CloneToAvailabilityZoneWithResponse(vpsName string, availab
 	return r.Client.PostWithResponse(restRequest)
 }
 
+// CloneWithOptions allows you to clone an existing VPS with additional options such as targetProductName, availabilityZone and addons
+func (r *Repository) CloneWithOptions(options CloneOptions) error {
+	restRequest := rest.Request{Endpoint: "/vps", Body: &options}
+
+	return r.Client.Post(restRequest)
+}
+
+// CloneWithOptionsWithResponse allows you to clone an existing VPS with additional options and returns a response
+func (r *Repository) CloneWithOptionsWithResponse(options CloneOptions) (rest.Response, error) {
+	restRequest := rest.Request{Endpoint: "/vps", Body: &options}
+
+	return r.Client.PostWithResponse(restRequest)
+}
+
 // Update allows you to lock/unlock a VPS, update a VPS description, and add/remove tags.
 //
 //	For locking the VPS, set isCustomerLocked to true. Set the value to false for unlocking the VPS
@@ -156,6 +170,14 @@ func (r *Repository) Start(vpsName string) error {
 	return r.Client.Patch(restRequest)
 }
 
+// StartWithResponse allows you to start a VPS and returns a response
+func (r *Repository) StartWithResponse(vpsName string) (rest.Response, error) {
+	requestBody := actionWrapper{Action: "start"}
+	restRequest := rest.Request{Endpoint: fmt.Sprintf("/vps/%s", vpsName), Body: &requestBody}
+
+	return r.Client.PatchWithResponse(restRequest)
+}
+
 // Stop allows you to stop a VPS
 func (r *Repository) Stop(vpsName string) error {
 	requestBody := actionWrapper{Action: "stop"}
@@ -164,12 +186,28 @@ func (r *Repository) Stop(vpsName string) error {
 	return r.Client.Patch(restRequest)
 }
 
+// StopWithResponse allows you to stop a VPS and returns a response
+func (r *Repository) StopWithResponse(vpsName string) (rest.Response, error) {
+	requestBody := actionWrapper{Action: "stop"}
+	restRequest := rest.Request{Endpoint: fmt.Sprintf("/vps/%s", vpsName), Body: &requestBody}
+
+	return r.Client.PatchWithResponse(restRequest)
+}
+
 // Reset allows you to reset a VPS, a reset is essentially the stop and start command combined into one
 func (r *Repository) Reset(vpsName string) error {
 	requestBody := actionWrapper{Action: "reset"}
 	restRequest := rest.Request{Endpoint: fmt.Sprintf("/vps/%s", vpsName), Body: &requestBody}
 
 	return r.Client.Patch(restRequest)
+}
+
+// ResetWithResponse allows you to reset a VPS and returns a response
+func (r *Repository) ResetWithResponse(vpsName string) (rest.Response, error) {
+	requestBody := actionWrapper{Action: "reset"}
+	restRequest := rest.Request{Endpoint: fmt.Sprintf("/vps/%s", vpsName), Body: &requestBody}
+
+	return r.Client.PatchWithResponse(restRequest)
 }
 
 // Handover will handover a VPS to another TransIP Account. This call will initiate the handover process.
@@ -193,15 +231,20 @@ func (r *Repository) Cancel(vpsName string, endTime gotransip.CancellationTime) 
 // for convenience you can also use the GetUsages or GetUsagesLast24Hours
 func (r *Repository) GetUsage(vpsName string, usageTypes []UsageType, period UsagePeriod) (Usage, error) {
 	var response usageWrapper
-	types := make([]string, len(usageTypes))
-	for i, usageType := range usageTypes {
-		types[i] = string(usageType)
-	}
+	parameters := url.Values{}
 
-	parameters := url.Values{
-		"dateTimeStart": []string{fmt.Sprintf("%d", period.TimeStart)},
-		"dateTimeEnd":   []string{fmt.Sprintf("%d", period.TimeEnd)},
-		"types":         []string{strings.Join(types, ",")},
+	if period.TimeStart != 0 {
+		parameters.Set("dateTimeStart", fmt.Sprintf("%d", period.TimeStart))
+	}
+	if period.TimeEnd != 0 {
+		parameters.Set("dateTimeEnd", fmt.Sprintf("%d", period.TimeEnd))
+	}
+	if len(usageTypes) > 0 {
+		types := make([]string, len(usageTypes))
+		for i, usageType := range usageTypes {
+			types[i] = string(usageType)
+		}
+		parameters.Set("types", strings.Join(types, ","))
 	}
 
 	restRequest := rest.Request{Endpoint: fmt.Sprintf("/vps/%s/usage", vpsName), Parameters: parameters}
@@ -287,6 +330,14 @@ func (r *Repository) Upgrade(vpsName string, productName string) error {
 	return r.Client.Post(restRequest)
 }
 
+// UpgradeWithResponse allows you to upgrade a VPS by name and productName and returns a response
+func (r *Repository) UpgradeWithResponse(vpsName string, productName string) (rest.Response, error) {
+	requestBody := upgradeRequest{ProductName: productName}
+	restRequest := rest.Request{Endpoint: fmt.Sprintf("/vps/%s/upgrades", vpsName), Body: &requestBody}
+
+	return r.Client.PostWithResponse(restRequest)
+}
+
 // GetOperatingSystems returns a list of operating systems that you can install on a vps
 func (r *Repository) GetOperatingSystems(vpsName string) ([]OperatingSystem, error) {
 	var response operatingSystemsWrapper
@@ -307,6 +358,19 @@ func (r *Repository) InstallOperatingSystem(vpsName string, operatingSystemName 
 	return r.Client.Post(restRequest)
 }
 
+// InstallOperatingSystemWithResponse allows you to install an operating system to a Vps and returns a response
+func (r *Repository) InstallOperatingSystemWithResponse(
+	vpsName string,
+	operatingSystemName string,
+	hostname string,
+	base64InstallText string,
+) (rest.Response, error) {
+	requestBody := installRequest{OperatingSystemName: operatingSystemName, Hostname: hostname, Base64InstallText: base64InstallText}
+	restRequest := rest.Request{Endpoint: fmt.Sprintf("/vps/%s/operating-systems", vpsName), Body: &requestBody}
+
+	return r.Client.PostWithResponse(restRequest)
+}
+
 // InstallOperatingSystemWithOptions allows you to install an operating system to a Vps,
 // in the options you can specify hostname, username, ssh keys, and base64InstallText,
 // which would be the automatic installation configuration of your Vps
@@ -315,6 +379,13 @@ func (r *Repository) InstallOperatingSystemWithOptions(vpsName string, options I
 	restRequest := rest.Request{Endpoint: fmt.Sprintf("/vps/%s/operating-systems", vpsName), Body: &options}
 
 	return r.Client.Post(restRequest)
+}
+
+// InstallOperatingSystemWithOptionsWithResponse allows you to install an operating system to a Vps with options and returns a response
+func (r *Repository) InstallOperatingSystemWithOptionsWithResponse(vpsName string, options InstallOptions) (rest.Response, error) {
+	restRequest := rest.Request{Endpoint: fmt.Sprintf("/vps/%s/operating-systems", vpsName), Body: &options}
+
+	return r.Client.PostWithResponse(restRequest)
 }
 
 // GetIPAddresses returns all IPv4 and IPv6 addresses attached to the VPS
@@ -355,11 +426,16 @@ func (r *Repository) UpdateReverseDNS(vpsName string, ip ipaddress.IPAddress) er
 	return r.Client.Put(restRequest)
 }
 
-// RemoveIPv6Address allows you to remove an IPv6 address from the registered list of IPv6 address within your VPS's `/64` range.
-func (r *Repository) RemoveIPv6Address(vpsName string, address net.IP) error {
+// RemoveIPAddress allows you to remove an IPv4 or IPv6 address from your VPS.
+func (r *Repository) RemoveIPAddress(vpsName string, address net.IP) error {
 	restRequest := rest.Request{Endpoint: fmt.Sprintf("/vps/%s/ip-addresses/%s", vpsName, address.String())}
 
 	return r.Client.Delete(restRequest)
+}
+
+// RemoveIPv6Address allows you to remove an IPv6 address from the registered list of IPv6 address within your VPS's `/64` range.
+func (r *Repository) RemoveIPv6Address(vpsName string, address net.IP) error {
+	return r.RemoveIPAddress(vpsName, address)
 }
 
 // GetSnapshots returns a list of Snapshots for a given VPS
@@ -456,6 +532,22 @@ func (r *Repository) RevertBackup(vpsName string, backupID int64) error {
 // RevertBackupWithResponse allows you to revert a backup and returns a response
 func (r *Repository) RevertBackupWithResponse(vpsName string, backupID int64) (rest.Response, error) {
 	requestBody := actionWrapper{Action: "revert"}
+	restRequest := rest.Request{Endpoint: fmt.Sprintf("/vps/%s/backups/%d", vpsName, backupID), Body: &requestBody}
+
+	return r.Client.PatchWithResponse(restRequest)
+}
+
+// RevertBackupToOtherVps allows you to revert a backup to a different VPS
+func (r *Repository) RevertBackupToOtherVps(vpsName string, backupID int64, destinationVps string) error {
+	requestBody := revertBackupRequest{Action: "revert", DestinationVpsIdentifier: destinationVps}
+	restRequest := rest.Request{Endpoint: fmt.Sprintf("/vps/%s/backups/%d", vpsName, backupID), Body: &requestBody}
+
+	return r.Client.Patch(restRequest)
+}
+
+// RevertBackupToOtherVpsWithResponse allows you to revert a backup to a different VPS and returns a response
+func (r *Repository) RevertBackupToOtherVpsWithResponse(vpsName string, backupID int64, destinationVps string) (rest.Response, error) {
+	requestBody := revertBackupRequest{Action: "revert", DestinationVpsIdentifier: destinationVps}
 	restRequest := rest.Request{Endpoint: fmt.Sprintf("/vps/%s/backups/%d", vpsName, backupID), Body: &requestBody}
 
 	return r.Client.PatchWithResponse(restRequest)

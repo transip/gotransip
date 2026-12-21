@@ -8,7 +8,7 @@ import (
 )
 
 func TestRescueImageRepository_GetAll(t *testing.T) {
-	const apiResponse = `{"rescueImages":[{"name":"RescueLinux"},{"name":"RescueBSD"}]}`
+	const apiResponse = `{"rescueImages":[{"name":"RescueLinux","supportsSshKeys":true},{"name":"RescueBSD","supportsSshKeys":false}]}`
 	server := testutil.MockServer{T: t, ExpectedURL: "/vps/example-vps/rescue-images", ExpectedMethod: "GET", StatusCode: 200, Response: apiResponse}
 	client, tearDown := server.GetClient()
 	defer tearDown()
@@ -21,10 +21,12 @@ func TestRescueImageRepository_GetAll(t *testing.T) {
 
 	assert.ElementsMatch(t, settings, []RescueImage{
 		{
-			Name: "RescueBSD",
+			Name:            "RescueBSD",
+			SupportsSSHKeys: false,
 		},
 		{
-			Name: "RescueLinux",
+			Name:            "RescueLinux",
+			SupportsSSHKeys: true,
 		},
 	})
 }
@@ -37,6 +39,18 @@ func TestRescueImageRepository_BootRescueImage(t *testing.T) {
 	repo := RescueImageRepository{Client: *client}
 
 	err := repo.BootRescueImage("example-vps", RescueImageLinux)
+
+	assert.NoError(t, err)
+}
+
+func TestRescueImageRepository_BootRescueImageWithSSHKeys(t *testing.T) {
+	const apiRequest = `{"name":"RescueLinux","sshKeys":["ssh-rsa AAAAB3NzaC1yc2EAAA example"]}`
+	server := testutil.MockServer{T: t, ExpectedURL: "/vps/example-vps/rescue-images", ExpectedMethod: "PATCH", StatusCode: 204, ExpectedRequest: apiRequest}
+	client, tearDown := server.GetClient()
+	defer tearDown()
+	repo := RescueImageRepository{Client: *client}
+
+	err := repo.BootRescueImageWithSSHKeys("example-vps", RescueImageLinux, []string{"ssh-rsa AAAAB3NzaC1yc2EAAA example"})
 
 	assert.NoError(t, err)
 }

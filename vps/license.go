@@ -69,8 +69,12 @@ type LicenseProduct struct {
 	RecurringPrice int `json:"recurringPrice"`
 	// License type: 'operating-system', 'addon'
 	Type LicenseType `json:"type"`
+	// Minimum quantity you have to purchase
+	MinQuantity int `json:"minQuantity"`
 	// Maximum quantity you are allowed to purchase
 	MaxQuantity int `json:"maxQuantity"`
+	// Whether this license is the default
+	IsDefault bool `json:"isDefault"`
 }
 
 // licensesWrapper struct contains Licenses in it,

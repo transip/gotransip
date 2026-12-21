@@ -9,7 +9,7 @@ import (
 )
 
 func TestLicenseRepository_GetLicenses(t *testing.T) {
-	const apiResponse = `{ "licenses": { "active": [ { "id": 42, "name": "cpanel-admin", "price": 1050, "recurringPrice": 1050, "type": "addon", "quantity": 1, "maxQuantity": 1, "keys": [ { "name": "Cpanel license key", "key": "XXXXXXXXXXX" } ] } ], "cancellable": [ { "id": 42, "name": "cpanel-admin", "price": 1050, "recurringPrice": 1050, "type": "addon", "quantity": 1, "maxQuantity": 1, "keys": [ { "name": "Cpanel license key", "key": "XXXXXXXXXXX" } ] } ], "available": [ { "name": "installatron", "price": 1050, "recurringPrice": 1050, "type": "addon", "maxQuantity": 1 } ] } }` //nolint
+	const apiResponse = `{ "licenses": { "active": [ { "id": 42, "name": "cpanel-admin", "price": 1050, "recurringPrice": 1050, "type": "addon", "quantity": 1, "maxQuantity": 1, "keys": [ { "name": "Cpanel license key", "key": "XXXXXXXXXXX" } ] } ], "cancellable": [ { "id": 42, "name": "cpanel-admin", "price": 1050, "recurringPrice": 1050, "type": "addon", "quantity": 1, "maxQuantity": 1, "keys": [ { "name": "Cpanel license key", "key": "XXXXXXXXXXX" } ] } ], "available": [ { "name": "installatron", "price": 1050, "recurringPrice": 1050, "type": "addon", "minQuantity": 1, "maxQuantity": 5, "isDefault": true } ] } }` //nolint
 	server := testutil.MockServer{T: t, ExpectedURL: "/vps/example-vps/licenses", ExpectedMethod: "GET", StatusCode: 200, Response: apiResponse}
 	client, tearDown := server.GetClient()
 	defer tearDown()
@@ -44,7 +44,9 @@ func TestLicenseRepository_GetLicenses(t *testing.T) {
 	assert.Equal(t, "installatron", all.Available[0].Name) //nolint
 	assert.EqualValues(t, 1050, all.Available[0].Price)
 	assert.EqualValues(t, 1050, all.Available[0].RecurringPrice)
-	assert.EqualValues(t, 1, all.Available[0].MaxQuantity)
+	assert.EqualValues(t, 1, all.Available[0].MinQuantity)
+	assert.EqualValues(t, 5, all.Available[0].MaxQuantity)
+	assert.True(t, all.Available[0].IsDefault)
 }
 
 func TestLicenseRepository_OrderLicense(t *testing.T) {

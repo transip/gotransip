@@ -63,3 +63,14 @@ func TestFirewallRepository_UpdateFirewall(t *testing.T) {
 	err := repo.UpdateFirewall("example-vps", firewall)
 	require.NoError(t, err)
 }
+
+func TestFirewallRepository_ResetFirewall(t *testing.T) {
+	const expectedRequest = `{"action":"reset"}`
+	server := testutil.MockServer{T: t, ExpectedURL: "/vps/example-vps/firewall", ExpectedMethod: "PATCH", StatusCode: 204, ExpectedRequest: expectedRequest}
+	client, tearDown := server.GetClient()
+	defer tearDown()
+	repo := FirewallRepository{Client: *client}
+
+	err := repo.ResetFirewall("example-vps")
+	require.NoError(t, err)
+}

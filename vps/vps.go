@@ -117,11 +117,21 @@ type vpssOrderWrapper struct {
 	Orders []Order `json:"vpss"`
 }
 
-// cloneRequest is solely used for marshalling a vpsName and an availabilityZone
+// cloneRequest is used for marshalling a VPS clone request and aliased by CloneOptions
 type cloneRequest struct {
-	VpsName          string `json:"vpsName"`
+	// The name of the VPS to clone
+	VpsName string `json:"vpsName"`
+	// Name of the product used by the cloned VPS (optional)
+	TargetProductName string `json:"targetProductName,omitempty"`
+	// The name of the availability zone where the clone should be created (optional)
 	AvailabilityZone string `json:"availabilityZone,omitempty"`
+	// Array with additional addons (optional)
+	Addons []string `json:"addons,omitempty"`
 }
+
+// CloneOptions can be used to provide options to
+// the CloneWithOptions and CloneWithOptionsWithResponse methods
+type CloneOptions cloneRequest
 
 // actionWrapper struct contains an action in it,
 // this is solely used for marshalling
@@ -140,6 +150,13 @@ type handoverRequest struct {
 type convertBackupRequest struct {
 	Action              string `json:"action"`
 	SnapshotDescription string `json:"description"`
+}
+
+// revertBackupRequest is used to request a backup revert to a VPS,
+// this is solely used for marshalling
+type revertBackupRequest struct {
+	Action                   string `json:"action"`
+	DestinationVpsIdentifier string `json:"destinationVpsIdentifier,omitempty"`
 }
 
 // usageWrapper struct contains Usage in it,
@@ -270,6 +287,8 @@ type installRequest struct {
 	Hostname string `json:"hostname,omitempty"`
 	// Username used for account creating during cloudinit installation (max 32 chars)
 	Username string `json:"username,omitempty"`
+	// Bcrypt hashed password used for cloudinit installation account
+	HashedPassword string `json:"hashedPassword,omitempty"`
 	// Array of public SSH keys to use for account creating during installation
 	// (currently only supported with the cloudinit flavour)
 	SSHKeys []string `json:"sshKeys,omitempty"`
@@ -277,6 +296,8 @@ type installRequest struct {
 	Base64InstallText string `json:"base64InstallText,omitempty"`
 	// Array of licenses for preinstallable install flavor
 	Licenses []string `json:"licenses,omitempty"`
+	// Acronis Tenant ID to automatically install the Acronis Client during cloudinit installation
+	AcronisTenantID string `json:"acronisTenantId,omitempty"`
 }
 
 // InstallOptions can be used to provide options to
@@ -394,10 +415,18 @@ type Vps struct {
 	CPUs int `json:"cpus,omitempty"`
 	// The VPS status, either 'created', 'installing', 'running', 'stopped' or 'paused'
 	Status Status `json:"status,omitempty"`
+	// The VPS flavor, either 'dedicated', 'shared' or 'flexible'
+	Flavor string `json:"flavor,omitempty"`
 	// The VPS main ipAddress
 	IPAddress string `json:"ipAddress,omitempty"`
 	// The VPS macaddress
 	MacAddress string `json:"macAddress,omitempty"`
+	// The VPS disk performance tier, either 'slow', 'normal' or 'fast'
+	DiskPerformanceTier string `json:"diskPerformanceTier,omitempty"`
+	// The VPS bandwidth limit (Inbound) in GigaBit
+	BandwidthInboundInGb float64 `json:"bandwidthInboundInGb,omitempty"`
+	// The VPS bandwidth limit (Outbound) in GigaBit
+	BandwidthOutboundInGb float64 `json:"bandwidthOutboundInGb,omitempty"`
 	// The amount of snapshots that is used on this VPS
 	CurrentSnapshots int `json:"currentSnapshots,omitempty"`
 	// The maximum amount of snapshots for this VPS
@@ -410,8 +439,12 @@ type Vps struct {
 	IsCustomerLocked bool `json:"isCustomerLocked"`
 	// The name of the availability zone the VPS is in
 	AvailabilityZone string `json:"availabilityZone,omitempty"`
+	// Full name of the availability zone the VPS is in
+	AvailabilityZoneDisplayName string `json:"availabilityZoneDisplayName,omitempty"`
 	// The custom tags added to this VPS
 	Tags []string `json:"tags,omitempty"`
+	// The VPS creation datetime (UTC)
+	CreatedAt string `json:"createdAt,omitempty"`
 }
 
 // VncData struct for the vps vnc data
@@ -431,7 +464,7 @@ type VncData struct {
 // UsageDataNetwork struct for UsageDataNetwork
 type UsageDataNetwork struct {
 	// Date of the entry, by default in UNIX timestamp format
-	Date float32 `json:"date"`
+	Date int64 `json:"date"`
 	// The amount of inbound traffic in Mbps for this usage entry
 	MbitIn float32 `json:"mbitIn"`
 	// The amount of outbound traffic in Mbps for this usage entry
@@ -483,6 +516,8 @@ type Order struct {
 	Hostname string `json:"hostname,omitempty"`
 	// Username used for account creating during cloudinit installation (max 32 chars)
 	Username string `json:"username,omitempty"`
+	// Bcrypt hashed password used for cloudinit installation account
+	HashedPassword string `json:"hashedPassword,omitempty"`
 	// Array of public SSH keys to use for account creating during installation
 	// (currently only supported with the cloudinit flavour)
 	SSHKeys []string `json:"sshKeys,omitempty"`
@@ -516,6 +551,8 @@ type Backup struct {
 	OperatingSystem string `json:"operatingSystem"`
 	// The name of the availability zone the backup is in
 	AvailabilityZone string `json:"availabilityZone"`
+	// The backup retention type
+	RetentionType string `json:"retentionType,omitempty"`
 }
 
 // Snapshot struct for a Snapshot
@@ -534,15 +571,33 @@ type Snapshot struct {
 	Status SnapshotStatus `json:"status,omitempty"`
 }
 
+// OperatingSystemAssets contains the logo asset URLs of an OperatingSystem
+type OperatingSystemAssets struct {
+	// URL of the logo in color for a light background
+	NormalColorURL string `json:"normalColorUrl,omitempty"`
+	// URL of the logo in color for a dark background, empty when not available
+	DarkColorURL string `json:"darkColorUrl,omitempty"`
+	// URL of the monochrome logo for a light background, empty when not available
+	NormalMonochromeURL string `json:"normalMonochromeUrl,omitempty"`
+	// URL of the monochrome logo for a dark background, empty when not available
+	DarkMonochromeURL string `json:"darkMonochromeUrl,omitempty"`
+}
+
 // OperatingSystem struct for an OperatingSystem
 type OperatingSystem struct {
 	// Description
 	Description string `json:"description,omitempty"`
+	// The baseName of the operating system
+	BaseName string `json:"baseName,omitempty"`
 	// Is a preinstallable image
 	// Deprecated: Use the InstallFlavours field to determine this instead
 	IsPreinstallableImage bool `json:"isPreinstallableImage,omitempty"`
 	// List of supported install flavours for this operating system
 	InstallFlavours []InstallFlavour `json:"installFlavours"`
+	// Required installation fields for this operating system
+	InstallFields []string `json:"installFields,omitempty"`
+	// Specifies if Operating System is the default version in the list
+	IsDefault bool `json:"isDefault,omitempty"`
 	// The operating system name
 	Name string `json:"name"`
 	// The monthly price of the operating system in cents
@@ -551,6 +606,8 @@ type OperatingSystem struct {
 	Version string `json:"version,omitempty"`
 	// available licenses for this operating system
 	Licenses []LicenseProduct `json:"licenses,omitempty"`
+	// Logo assets of the operating system, nil when not available
+	Assets *OperatingSystemAssets `json:"assets,omitempty"`
 }
 
 // Usage struct for an Usage

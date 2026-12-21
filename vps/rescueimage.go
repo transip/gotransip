@@ -13,7 +13,8 @@ type RescueImageRepository repository.RestRepository
 
 // RescueImage contains the information known about a rescue image
 type RescueImage struct {
-	Name string `json:"name"`
+	Name            string `json:"name"`
+	SupportsSSHKeys bool   `json:"supportsSshKeys"`
 }
 
 // The RescueImageLinux and RescueImageBSD constants exists for convenience.
@@ -32,7 +33,8 @@ type rescueImageWrapper struct {
 // bootRescueImageRequest struct contains the data needed to
 // perform a BootRescueImage call. It exists solely for marshalling
 type bootRescueImageRequest struct {
-	Name string `json:"name"`
+	Name    string   `json:"name"`
+	SSHKeys []string `json:"sshKeys,omitempty"`
 }
 
 // GetAll returns all the rescue images available for a vps
@@ -46,7 +48,14 @@ func (r *RescueImageRepository) GetAll(vpsName string) ([]RescueImage, error) {
 
 // BootRescueImage boots a rescue image for the provided vps
 func (r *RescueImageRepository) BootRescueImage(vpsName string, imageName string) error {
-	requestBody := bootRescueImageRequest{imageName}
+	requestBody := bootRescueImageRequest{Name: imageName}
+	restRequest := rest.Request{Endpoint: fmt.Sprintf("/vps/%s/rescue-images", vpsName), Body: requestBody}
+	return r.Client.Patch(restRequest)
+}
+
+// BootRescueImageWithSSHKeys boots a rescue image for the provided vps with the given public SSH keys
+func (r *RescueImageRepository) BootRescueImageWithSSHKeys(vpsName string, imageName string, sshKeys []string) error {
+	requestBody := bootRescueImageRequest{Name: imageName, SSHKeys: sshKeys}
 	restRequest := rest.Request{Endpoint: fmt.Sprintf("/vps/%s/rescue-images", vpsName), Body: requestBody}
 	return r.Client.Patch(restRequest)
 }

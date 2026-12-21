@@ -110,7 +110,7 @@ func TestRepository_GetSelection(t *testing.T) {
 }
 
 func TestRepository_GetByName(t *testing.T) {
-	const apiResponse = `{ "vps": { "name": "example-vps", "uuid": "bfa08ad9-6c12-4e03-95dd-a888b97ffe49", "description": "example VPS", "productName": "vps-bladevps-x1", "operatingSystem": "ubuntu-18.04", "diskSize": 157286400, "memorySize": 4194304, "cpus": 2, "status": "running", "ipAddress": "37.97.254.6", "macAddress": "52:54:00:3b:52:65", "currentSnapshots": 1, "maxSnapshots": 10, "isLocked": false, "isBlocked": false, "isCustomerLocked": false, "availabilityZone": "ams0", "tags": [ "customTag", "anotherTag" ] } }`
+	const apiResponse = `{ "vps": { "name": "example-vps", "uuid": "bfa08ad9-6c12-4e03-95dd-a888b97ffe49", "description": "example VPS", "productName": "vps-bladevps-x1", "operatingSystem": "ubuntu-18.04", "diskSize": 157286400, "memorySize": 4194304, "cpus": 2, "status": "running", "flavor": "shared", "ipAddress": "37.97.254.6", "macAddress": "52:54:00:3b:52:65", "diskPerformanceTier": "fast", "bandwidthInboundInGb": 1.5, "bandwidthOutboundInGb": 2.0, "currentSnapshots": 1, "maxSnapshots": 10, "isLocked": false, "isBlocked": false, "isCustomerLocked": false, "availabilityZone": "ams0", "availabilityZoneDisplayName": "Amsterdam", "tags": [ "customTag", "anotherTag" ], "createdAt": "2024-01-01 23:59:59" } }`
 	server := testutil.MockServer{T: t, ExpectedURL: "/vps/example-vps", ExpectedMethod: "GET", StatusCode: 200, Response: apiResponse}
 	client, tearDown := server.GetClient()
 	defer tearDown()
@@ -128,19 +128,25 @@ func TestRepository_GetByName(t *testing.T) {
 	assert.EqualValues(t, 4194304, vps.MemorySize)
 	assert.EqualValues(t, 2, vps.CPUs)
 	assert.EqualValues(t, "running", vps.Status)
+	assert.Equal(t, "shared", vps.Flavor)
 	assert.Equal(t, "37.97.254.6", vps.IPAddress)
 	assert.Equal(t, "52:54:00:3b:52:65", vps.MacAddress)
+	assert.Equal(t, "fast", vps.DiskPerformanceTier)
+	assert.Equal(t, 1.5, vps.BandwidthInboundInGb)
+	assert.Equal(t, 2.0, vps.BandwidthOutboundInGb)
 	assert.EqualValues(t, 1, vps.CurrentSnapshots)
 	assert.EqualValues(t, 10, vps.MaxSnapshots)
 	assert.Equal(t, false, vps.IsLocked)
 	assert.Equal(t, false, vps.IsBlocked)
 	assert.Equal(t, false, vps.IsCustomerLocked)
 	assert.Equal(t, "ams0", vps.AvailabilityZone)
+	assert.Equal(t, "Amsterdam", vps.AvailabilityZoneDisplayName)
 	assert.Equal(t, []string{"customTag", "anotherTag"}, vps.Tags)
+	assert.Equal(t, "2024-01-01 23:59:59", vps.CreatedAt)
 }
 
 func TestRepository_Order(t *testing.T) {
-	const expectedRequestBody = `{"productName":"vps-bladevps-x8","operatingSystem":"ubuntu-18.04","availabilityZone":"ams0","description":"example vps description","addons":["vpsAddon-1-extra-cpu-core"],"installFlavour":"cloudinit","hostname":"server01.example.com","username":"bob","sshKeys":["ssh-rsa AAAAB3NzaC1yc2EAAAADAQABAAACAQDf2pxWX/yhUBDyk2LPhvRtI0LnVO8PyR5Zt6AHrnhtLGqK+8YG9EMlWbCCWrASR+Q1hFQG example"],"base64InstallText":"testtext123"}`
+	const expectedRequestBody = `{"productName":"vps-bladevps-x8","operatingSystem":"ubuntu-18.04","availabilityZone":"ams0","description":"example vps description","addons":["vpsAddon-1-extra-cpu-core"],"installFlavour":"cloudinit","hostname":"server01.example.com","username":"bob","hashedPassword":"$2y$10$examplehashedpassword","sshKeys":["ssh-rsa AAAAB3NzaC1yc2EAAAADAQABAAACAQDf2pxWX/yhUBDyk2LPhvRtI0LnVO8PyR5Zt6AHrnhtLGqK+8YG9EMlWbCCWrASR+Q1hFQG example"],"base64InstallText":"testtext123"}`
 	server := testutil.MockServer{T: t, ExpectedURL: "/vps", ExpectedMethod: "POST", StatusCode: 201, ExpectedRequest: expectedRequestBody}
 	client, tearDown := server.GetClient()
 	defer tearDown()
@@ -154,6 +160,7 @@ func TestRepository_Order(t *testing.T) {
 		InstallFlavour:    InstallFlavourCloudInit,
 		Hostname:          "server01.example.com",
 		Username:          "bob",
+		HashedPassword:    "$2y$10$examplehashedpassword",
 		SSHKeys:           []string{"ssh-rsa AAAAB3NzaC1yc2EAAAADAQABAAACAQDf2pxWX/yhUBDyk2LPhvRtI0LnVO8PyR5Zt6AHrnhtLGqK+8YG9EMlWbCCWrASR+Q1hFQG example"},
 		Description:       "example vps description",
 		Base64InstallText: "testtext123",
@@ -212,6 +219,43 @@ func TestRepository_CloneToAvailabilityZone(t *testing.T) {
 	require.NoError(t, err)
 }
 
+func TestRepository_CloneWithOptions(t *testing.T) {
+	const expectedRequest = `{"vpsName":"example-vps","targetProductName":"vps-bladevps-x8","availabilityZone":"ams0","addons":["vps-addon-flex-100-gb-extra-harddisk"]}`
+	server := testutil.MockServer{T: t, ExpectedURL: "/vps", ExpectedMethod: "POST", StatusCode: 201, ExpectedRequest: expectedRequest}
+	client, tearDown := server.GetClient()
+	defer tearDown()
+	repo := Repository{Client: *client}
+
+	options := CloneOptions{
+		VpsName:           "example-vps",
+		TargetProductName: "vps-bladevps-x8",
+		AvailabilityZone:  "ams0",
+		Addons:            []string{"vps-addon-flex-100-gb-extra-harddisk"},
+	}
+
+	err := repo.CloneWithOptions(options)
+	require.NoError(t, err)
+}
+
+func TestRepository_CloneWithOptionsWithResponse(t *testing.T) {
+	const expectedRequest = `{"vpsName":"example-vps","targetProductName":"vps-bladevps-x8","availabilityZone":"ams0","addons":["vps-addon-flex-100-gb-extra-harddisk"]}`
+	server := testutil.MockServer{T: t, ExpectedURL: "/vps", ExpectedMethod: "POST", StatusCode: 201, ExpectedRequest: expectedRequest}
+	client, tearDown := server.GetClient()
+	defer tearDown()
+	repo := Repository{Client: *client}
+
+	options := CloneOptions{
+		VpsName:           "example-vps",
+		TargetProductName: "vps-bladevps-x8",
+		AvailabilityZone:  "ams0",
+		Addons:            []string{"vps-addon-flex-100-gb-extra-harddisk"},
+	}
+
+	resp, err := repo.CloneWithOptionsWithResponse(options)
+	require.NoError(t, err)
+	assert.Equal(t, 201, resp.StatusCode)
+}
+
 func TestRepository_Update(t *testing.T) {
 	const expectedRequest = `{"vps":{"name":"example-vps","uuid":"bfa08ad9-6c12-4e03-95dd-a888b97ffe49","description":"example VPS","productName":"vps-bladevps-x1","operatingSystem":"ubuntu-18.04","diskSize":157286400,"memorySize":4194304,"cpus":2,"status":"running","ipAddress":"37.97.254.6","macAddress":"52:54:00:3b:52:65","currentSnapshots":1,"maxSnapshots":10,"isCustomerLocked":false,"availabilityZone":"ams0","tags":["customTag","anotherTag"]}}`
 	server := testutil.MockServer{T: t, ExpectedURL: "/vps/example-vps", ExpectedMethod: "PUT", StatusCode: 204, ExpectedRequest: expectedRequest}
@@ -256,6 +300,18 @@ func TestRepository_Start(t *testing.T) {
 	require.NoError(t, err)
 }
 
+func TestRepository_StartWithResponse(t *testing.T) {
+	const expectedRequest = `{"action":"start"}`
+	server := testutil.MockServer{T: t, ExpectedURL: "/vps/example-vps", ExpectedMethod: "PATCH", StatusCode: 204, ExpectedRequest: expectedRequest}
+	client, tearDown := server.GetClient()
+	defer tearDown()
+	repo := Repository{Client: *client}
+
+	resp, err := repo.StartWithResponse("example-vps")
+	require.NoError(t, err)
+	assert.Equal(t, 204, resp.StatusCode)
+}
+
 func TestRepository_Stop(t *testing.T) {
 	const expectedRequest = `{"action":"stop"}`
 	server := testutil.MockServer{T: t, ExpectedURL: "/vps/example-vps", ExpectedMethod: "PATCH", StatusCode: 204, ExpectedRequest: expectedRequest}
@@ -267,6 +323,18 @@ func TestRepository_Stop(t *testing.T) {
 	require.NoError(t, err)
 }
 
+func TestRepository_StopWithResponse(t *testing.T) {
+	const expectedRequest = `{"action":"stop"}`
+	server := testutil.MockServer{T: t, ExpectedURL: "/vps/example-vps", ExpectedMethod: "PATCH", StatusCode: 204, ExpectedRequest: expectedRequest}
+	client, tearDown := server.GetClient()
+	defer tearDown()
+	repo := Repository{Client: *client}
+
+	resp, err := repo.StopWithResponse("example-vps")
+	require.NoError(t, err)
+	assert.Equal(t, 204, resp.StatusCode)
+}
+
 func TestRepository_Reset(t *testing.T) {
 	const expectedRequest = `{"action":"reset"}`
 	server := testutil.MockServer{T: t, ExpectedURL: "/vps/example-vps", ExpectedMethod: "PATCH", StatusCode: 204, ExpectedRequest: expectedRequest}
@@ -276,6 +344,18 @@ func TestRepository_Reset(t *testing.T) {
 
 	err := repo.Reset("example-vps")
 	require.NoError(t, err)
+}
+
+func TestRepository_ResetWithResponse(t *testing.T) {
+	const expectedRequest = `{"action":"reset"}`
+	server := testutil.MockServer{T: t, ExpectedURL: "/vps/example-vps", ExpectedMethod: "PATCH", StatusCode: 204, ExpectedRequest: expectedRequest}
+	client, tearDown := server.GetClient()
+	defer tearDown()
+	repo := Repository{Client: *client}
+
+	resp, err := repo.ResetWithResponse("example-vps")
+	require.NoError(t, err)
+	assert.Equal(t, 204, resp.StatusCode)
 }
 
 func TestRepository_Handover(t *testing.T) {
@@ -323,6 +403,22 @@ func TestRepository_GetUsageData(t *testing.T) {
 	assert.EqualValues(t, 1574783109, usageData.CPU[0].Date)
 }
 
+func TestRepository_GetUsageDataDefaults(t *testing.T) {
+	const apiResponse = `{"usage":{"cpu":[{"percentage":3.11,"date":1574783109}]}}`
+
+	server := testutil.MockServer{T: t, ExpectedURL: "/vps/example-vps/usage", ExpectedMethod: "GET", StatusCode: 200, Response: apiResponse}
+	client, tearDown := server.GetClient()
+	defer tearDown()
+	repo := Repository{Client: *client}
+
+	usageData, err := repo.GetUsage("example-vps", nil, UsagePeriod{})
+	require.NoError(t, err)
+
+	require.Equal(t, 1, len(usageData.CPU))
+	assert.EqualValues(t, float32(3.11), usageData.CPU[0].Percentage)
+	assert.EqualValues(t, 1574783109, usageData.CPU[0].Date)
+}
+
 func TestRepository_GetAllUsageDataByVps(t *testing.T) {
 	const apiResponse = `{ "usage": { "cpu": [ { "percentage": 3.11, "date": 1574783109 } ], "disk": [ { "iopsRead": 0.27, "iopsWrite": 0.13, "date": 1574783109 } ], "network": [ { "mbitOut": 100.2, "mbitIn": 249.93, "date": 1574783109 } ] } } `
 
@@ -354,7 +450,7 @@ func TestRepository_GetAllUsageDataByVps(t *testing.T) {
 
 	assert.EqualValues(t, float32(100.2), usageData.Network[0].MbitOut)
 	assert.EqualValues(t, float32(249.93), usageData.Network[0].MbitIn)
-	assert.EqualValues(t, float32(1574783109), usageData.Network[0].Date)
+	assert.Equal(t, int64(1574783109), usageData.Network[0].Date)
 }
 
 func TestRepository_GetAllUsageDataByVps24Hours(t *testing.T) {
@@ -388,7 +484,7 @@ func TestRepository_GetAllUsageDataByVps24Hours(t *testing.T) {
 
 	assert.EqualValues(t, float32(100.2), usageData.Network[0].MbitOut)
 	assert.EqualValues(t, float32(249.93), usageData.Network[0].MbitIn)
-	assert.EqualValues(t, float32(1574783109), usageData.Network[0].Date)
+	assert.Equal(t, int64(1574783109), usageData.Network[0].Date)
 }
 
 func TestRepository_GetVNCData(t *testing.T) {
@@ -496,19 +592,43 @@ func TestRepository_Upgrade(t *testing.T) {
 	require.NoError(t, err)
 }
 
+func TestRepository_UpgradeWithResponse(t *testing.T) {
+	const expectedRequest = `{"productName":"vps-bladevps-pro-x16"}`
+	server := testutil.MockServer{T: t, ExpectedURL: "/vps/example-vps/upgrades", ExpectedMethod: "POST", StatusCode: 201, ExpectedRequest: expectedRequest}
+	client, tearDown := server.GetClient()
+	defer tearDown()
+	repo := Repository{Client: *client}
+
+	resp, err := repo.UpgradeWithResponse("example-vps", "vps-bladevps-pro-x16")
+	require.NoError(t, err)
+	assert.Equal(t, 201, resp.StatusCode)
+}
+
 func TestRepository_GetOperatingSystems(t *testing.T) {
 	const apiResponse = `{
   "operatingSystems": [
     {
       "name": "ubuntu-18.04",
       "description": "Ubuntu 18.04 LTS",
+      "baseName": "Ubuntu",
       "version": "18.04 LTS",
       "price": 1250,
       "installFlavours": [
         "installer",
         "preinstallable",
         "cloudinit"
-      ]
+      ],
+      "installFields": [
+        "hostname",
+        "hashedPassword"
+      ],
+      "isDefault": true,
+      "assets": {
+        "normalColorUrl": "https://www.transip.nl/img/os/ubuntu.svg",
+        "darkColorUrl": "https://www.transip.nl/img/os/ubuntu-dark.svg",
+        "normalMonochromeUrl": "https://www.transip.nl/img/os/ubuntu-monochrome.svg",
+        "darkMonochromeUrl": "https://www.transip.nl/img/os/ubuntu-monochrome-dark.svg"
+      }
     }
   ]
 }`
@@ -523,12 +643,20 @@ func TestRepository_GetOperatingSystems(t *testing.T) {
 
 	assert.Equal(t, "ubuntu-18.04", oses[0].Name)
 	assert.Equal(t, "Ubuntu 18.04 LTS", oses[0].Description)
+	assert.Equal(t, "Ubuntu", oses[0].BaseName)
 	assert.Equal(t, false, oses[0].IsPreinstallableImage)
 	assert.Contains(t, oses[0].InstallFlavours, InstallFlavourInstaller)
 	assert.Contains(t, oses[0].InstallFlavours, InstallFlavourPreinstallable)
 	assert.Contains(t, oses[0].InstallFlavours, InstallFlavourCloudInit)
+	assert.Equal(t, []string{"hostname", "hashedPassword"}, oses[0].InstallFields)
+	assert.True(t, oses[0].IsDefault)
 	assert.Equal(t, "18.04 LTS", oses[0].Version)
 	assert.Equal(t, 1250, oses[0].Price)
+	require.NotNil(t, oses[0].Assets)
+	assert.Equal(t, "https://www.transip.nl/img/os/ubuntu.svg", oses[0].Assets.NormalColorURL)
+	assert.Equal(t, "https://www.transip.nl/img/os/ubuntu-dark.svg", oses[0].Assets.DarkColorURL)
+	assert.Equal(t, "https://www.transip.nl/img/os/ubuntu-monochrome.svg", oses[0].Assets.NormalMonochromeURL)
+	assert.Equal(t, "https://www.transip.nl/img/os/ubuntu-monochrome-dark.svg", oses[0].Assets.DarkMonochromeURL)
 }
 
 func TestRepository_InstallOperatingSystemOptionalFields(t *testing.T) {
@@ -553,8 +681,20 @@ func TestRepository_InstallOperatingSystem(t *testing.T) {
 	require.NoError(t, err)
 }
 
+func TestRepository_InstallOperatingSystemWithResponse(t *testing.T) {
+	const expectedRequest = `{"operatingSystemName":"ubuntu-18.04","hostname":"test","base64InstallText":"ZGFzaXN0YmFzZTY0"}`
+	server := testutil.MockServer{T: t, ExpectedURL: "/vps/example-vps/operating-systems", ExpectedMethod: "POST", StatusCode: 201, ExpectedRequest: expectedRequest}
+	client, tearDown := server.GetClient()
+	defer tearDown()
+	repo := Repository{Client: *client}
+
+	resp, err := repo.InstallOperatingSystemWithResponse("example-vps", "ubuntu-18.04", "test", "ZGFzaXN0YmFzZTY0")
+	require.NoError(t, err)
+	assert.Equal(t, 201, resp.StatusCode)
+}
+
 func TestRepository_InstallOperatingSystemWithOptions(t *testing.T) {
-	const expectedRequest = `{"operatingSystemName":"ubuntu-20.04","installFlavour":"cloudinit","username":"bob","sshKeys":["ssh-rsa AAAAB3NzaC1yc2EAAAADAQABAAACAQDf2pxWX/yhUBDyk2LPhvRtI0LnVO8PyR5Zt6AHrnhtLGqK+8YG9EMlWbCCWrASR+Q1hFQG example"]}`
+	const expectedRequest = `{"operatingSystemName":"ubuntu-20.04","installFlavour":"cloudinit","username":"bob","hashedPassword":"$2y$10$examplehashedpassword","sshKeys":["ssh-rsa AAAAB3NzaC1yc2EAAAADAQABAAACAQDf2pxWX/yhUBDyk2LPhvRtI0LnVO8PyR5Zt6AHrnhtLGqK+8YG9EMlWbCCWrASR+Q1hFQG example"],"acronisTenantId":"eede56d2-1dc6-4fbc-aa3e-ed73f0c41554"}`
 	server := testutil.MockServer{T: t, ExpectedURL: "/vps/example-vps/operating-systems", ExpectedMethod: "POST", StatusCode: 201, ExpectedRequest: expectedRequest}
 	client, tearDown := server.GetClient()
 	defer tearDown()
@@ -565,13 +705,35 @@ func TestRepository_InstallOperatingSystemWithOptions(t *testing.T) {
 		InstallFlavour:      "cloudinit",
 		Hostname:            "",
 		Username:            "bob",
+		HashedPassword:      "$2y$10$examplehashedpassword",
 		SSHKeys:             []string{"ssh-rsa AAAAB3NzaC1yc2EAAAADAQABAAACAQDf2pxWX/yhUBDyk2LPhvRtI0LnVO8PyR5Zt6AHrnhtLGqK+8YG9EMlWbCCWrASR+Q1hFQG example"},
 		Base64InstallText:   "",
 		Licenses:            []string{},
+		AcronisTenantID:     "eede56d2-1dc6-4fbc-aa3e-ed73f0c41554",
 	}
 
 	err := repo.InstallOperatingSystemWithOptions("example-vps", options)
 	require.NoError(t, err)
+}
+
+func TestRepository_InstallOperatingSystemWithOptionsWithResponse(t *testing.T) {
+	const expectedRequest = `{"operatingSystemName":"ubuntu-20.04","installFlavour":"cloudinit","username":"bob","hashedPassword":"$2y$10$examplehashedpassword","acronisTenantId":"eede56d2-1dc6-4fbc-aa3e-ed73f0c41554"}`
+	server := testutil.MockServer{T: t, ExpectedURL: "/vps/example-vps/operating-systems", ExpectedMethod: "POST", StatusCode: 201, ExpectedRequest: expectedRequest}
+	client, tearDown := server.GetClient()
+	defer tearDown()
+	repo := Repository{Client: *client}
+
+	options := InstallOptions{
+		OperatingSystemName: "ubuntu-20.04",
+		InstallFlavour:      "cloudinit",
+		Username:            "bob",
+		HashedPassword:      "$2y$10$examplehashedpassword",
+		AcronisTenantID:     "eede56d2-1dc6-4fbc-aa3e-ed73f0c41554",
+	}
+
+	resp, err := repo.InstallOperatingSystemWithOptionsWithResponse("example-vps", options)
+	require.NoError(t, err)
+	assert.Equal(t, 201, resp.StatusCode)
 }
 
 func TestRepository_GetIPAddresses(t *testing.T) {
@@ -646,6 +808,17 @@ func TestRepository_UpdateReverseDNS(t *testing.T) {
 		SubnetMask: ipaddress.SubnetMask{IPMask: ip.DefaultMask()},
 	}
 	err := repo.UpdateReverseDNS("example-vps", address)
+	require.NoError(t, err)
+}
+
+func TestRepository_RemoveIPAddress(t *testing.T) {
+	server := testutil.MockServer{T: t, ExpectedURL: "/vps/example-vps/ip-addresses/37.97.254.6", ExpectedMethod: "DELETE", StatusCode: 204}
+	client, tearDown := server.GetClient()
+	defer tearDown()
+	repo := Repository{Client: *client}
+
+	address := net.ParseIP("37.97.254.6")
+	err := repo.RemoveIPAddress("example-vps", address)
 	require.NoError(t, err)
 }
 
@@ -741,7 +914,7 @@ func TestRepository_RemoveSnapshot(t *testing.T) {
 }
 
 func TestRepository_GetBackups(t *testing.T) {
-	const apiResponse = `{ "backups": [ { "id": 712332, "status": "active", "dateTimeCreate": "2019-11-29 22:11:20", "diskSize": 157286400, "operatingSystem": "Ubuntu 19.10", "availabilityZone": "ams0" } ] }`
+	const apiResponse = `{ "backups": [ { "id": 712332, "status": "active", "dateTimeCreate": "2019-11-29 22:11:20", "diskSize": 157286400, "operatingSystem": "Ubuntu 19.10", "availabilityZone": "ams0", "retentionType": "weeklyBackupRetention" } ] }`
 	server := testutil.MockServer{T: t, ExpectedURL: "/vps/example-vps/backups", ExpectedMethod: "GET", StatusCode: 200, Response: apiResponse}
 	client, tearDown := server.GetClient()
 	defer tearDown()
@@ -757,6 +930,7 @@ func TestRepository_GetBackups(t *testing.T) {
 	assert.EqualValues(t, 157286400, all[0].DiskSize)
 	assert.Equal(t, "Ubuntu 19.10", all[0].OperatingSystem)
 	assert.Equal(t, "ams0", all[0].AvailabilityZone)
+	assert.Equal(t, "weeklyBackupRetention", all[0].RetentionType)
 }
 
 func TestRepository_RevertBackup(t *testing.T) {
@@ -768,6 +942,29 @@ func TestRepository_RevertBackup(t *testing.T) {
 
 	err := repo.RevertBackup("example-vps", 1337)
 	require.NoError(t, err)
+}
+
+func TestRepository_RevertBackupToOtherVps(t *testing.T) {
+	const expectedRequest = `{"action":"revert","destinationVpsIdentifier":"example-vps2"}`
+	server := testutil.MockServer{T: t, ExpectedURL: "/vps/example-vps/backups/1337", ExpectedMethod: "PATCH", StatusCode: 204, ExpectedRequest: expectedRequest}
+	client, tearDown := server.GetClient()
+	defer tearDown()
+	repo := Repository{Client: *client}
+
+	err := repo.RevertBackupToOtherVps("example-vps", 1337, "example-vps2")
+	require.NoError(t, err)
+}
+
+func TestRepository_RevertBackupToOtherVpsWithResponse(t *testing.T) {
+	const expectedRequest = `{"action":"revert","destinationVpsIdentifier":"example-vps2"}`
+	server := testutil.MockServer{T: t, ExpectedURL: "/vps/example-vps/backups/1337", ExpectedMethod: "PATCH", StatusCode: 204, ExpectedRequest: expectedRequest}
+	client, tearDown := server.GetClient()
+	defer tearDown()
+	repo := Repository{Client: *client}
+
+	resp, err := repo.RevertBackupToOtherVpsWithResponse("example-vps", 1337, "example-vps2")
+	require.NoError(t, err)
+	assert.Equal(t, 204, resp.StatusCode)
 }
 
 func TestRepository_ConvertBackupToSnapshot(t *testing.T) {

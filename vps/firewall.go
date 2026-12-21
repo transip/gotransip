@@ -50,3 +50,11 @@ func (r *FirewallRepository) UpdateFirewall(vpsName string, firewall Firewall) e
 
 	return r.Client.Put(restRequest)
 }
+
+// ResetFirewall resets the firewall ruleset for a VPS back to the default settings.
+func (r *FirewallRepository) ResetFirewall(vpsName string) error {
+	requestBody := actionWrapper{Action: "reset"}
+	restRequest := rest.Request{Endpoint: fmt.Sprintf("/vps/%s/firewall", vpsName), Body: &requestBody}
+
+	return r.Client.Patch(restRequest)
+}
