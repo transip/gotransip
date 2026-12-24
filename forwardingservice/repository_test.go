@@ -13,7 +13,7 @@ const forwardingServiceJSON = `{
   "isBlocked": false,
   "isLocked": true,
   "forwardTo": "https://www.transip.nl/domeinnaam/doorsturen/",
-  "forwardMethod": "iframe",
+  "forwardMethod": "frame",
   "frameTitle": "This is a forwarding service",
   "frameIcon": "https://www.example.com/favicon.ico",
   "forwardEverything": true,
@@ -26,7 +26,7 @@ func assertForwardingService(t *testing.T, fs ForwardingService) {
 	assert.False(t, fs.IsBlocked)
 	assert.True(t, fs.IsLocked)
 	assert.Equal(t, "https://www.transip.nl/domeinnaam/doorsturen/", fs.ForwardTo)
-	assert.Equal(t, ForwardMethodIframe, fs.ForwardMethod)
+	assert.Equal(t, ForwardMethodFrame, fs.ForwardMethod)
 	assert.Equal(t, "This is a forwarding service", fs.FrameTitle)
 	assert.Equal(t, "https://www.example.com/favicon.ico", fs.FrameIcon)
 	assert.True(t, fs.ForwardEverything)

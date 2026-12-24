@@ -1,13 +1,13 @@
 package forwardingservice
 
 // ForwardMethod is one of the following strings
-// 'iframe', 'location', 'movedPermanently'
+// 'frame', 'location', 'movedPermanently'
 type ForwardMethod string
 
 // Definition of all of the possible forward methods
 const (
-	// ForwardMethodIframe shows the destination in a frame, FrameTitle and FrameIcon are used
-	ForwardMethodIframe ForwardMethod = "iframe"
+	// ForwardMethodFrame shows the destination in a frame, FrameTitle and FrameIcon are used
+	ForwardMethodFrame ForwardMethod = "frame"
 	// ForwardMethodLocation redirects the visitor using a temporary redirect
 	ForwardMethodLocation ForwardMethod = "location"
 	// ForwardMethodMovedPermanently redirects the visitor using a permanent redirect
@@ -77,9 +77,9 @@ type ForwardingService struct {
 	ForwardTo string `json:"forwardTo"`
 	// ForwardMethod is the method used to forward HTTP requests
 	ForwardMethod ForwardMethod `json:"forwardMethod"`
-	// FrameTitle is the title of the page, only used when ForwardMethod is ForwardMethodIframe
+	// FrameTitle is the title of the page, only used when ForwardMethod is ForwardMethodFrame
 	FrameTitle string `json:"frameTitle"`
-	// FrameIcon is the URL of the icon of the page, only used when ForwardMethod is ForwardMethodIframe
+	// FrameIcon is the URL of the icon of the page, only used when ForwardMethod is ForwardMethodFrame
 	FrameIcon string `json:"frameIcon"`
 	// ForwardEverything states whether to forward request methods, headers and the request path
 	ForwardEverything bool `json:"forwardEverything"`
